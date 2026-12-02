@@ -8,6 +8,7 @@ assistant, which must base them on these numbers. See docs/adr/0008-goals.md.
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import tomllib
@@ -314,3 +315,49 @@ def evaluate(
         remaining=remaining,
         **common,
     )
+
+
+# --- saving ----------------------------------------------------------------------------------
+
+
+def goal_to_dict(goal: Goal) -> dict[str, Any]:
+    """The TOML/JSON shape of ``goal`` (the inverse of ``parse_goal``)."""
+    data: dict[str, Any] = {"id": goal.id}
+    if goal.description:
+        data["description"] = goal.description
+    data["metric"] = goal.metric.value
+    if goal.metric == GoalMetric.AVG_PACE:
+        minutes, seconds = divmod(round(goal.target), 60)
+        data["target"] = f"{minutes}:{seconds:02d}"
+    else:
+        data["target"] = int(goal.target) if float(goal.target).is_integer() else goal.target
+    data["per"] = goal.per
+    data["sport"] = goal.sport.value if goal.sport else "all"
+    data["source"] = goal.source.value if goal.source else "combined"
+    return data
+
+
+def _toml_value(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int | float):
+        return repr(value)
+    return json.dumps(str(value), ensure_ascii=False)  # a valid TOML basic string
+
+
+def save_goals_file(path: str | Path, goals: Iterable[Goal]) -> None:
+    """Write ``goals`` as ``[[goal]]`` tables, replacing the file (written atomically)."""
+    path = Path(path)
+    lines = [
+        '# Training goals for OpenClock. Edited from the chat ("meta ...") or by hand.',
+        "# metric = distance_km | duration_min | workout_count | avg_pace | longest_km",
+        "",
+    ]
+    for goal in goals:
+        lines.append("[[goal]]")
+        lines += [f"{key} = {_toml_value(value)}" for key, value in goal_to_dict(goal).items()]
+        lines.append("")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text("\n".join(lines), encoding="utf-8")
+    tmp.replace(path)

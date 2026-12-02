@@ -3,6 +3,7 @@
 `openclock-whatsapp` connects OpenClock to WhatsApp through the **official WhatsApp Business Platform (Cloud API)**. It uses the same chat logic as the [Telegram bot](telegram.md):
 
 - **Commands as plain words** (`semana`, `comparar`, `metas`, `ajuda`, `novo`, `privacidade`, or the English equivalents) are answered from OpenClock's numbers, with no AI.
+- **Goals as plain words:** `meta 15 km por semana` saves a goal and `apagar meta 1` deletes one, as on [Telegram](telegram.md).
 - **Free-form questions** are answered by Claude with the same MCP tools as Mode A.
 - **Only numbers listed in the config are served**, each with its own data folder.
 
