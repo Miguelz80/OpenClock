@@ -125,6 +125,6 @@ Measure the real cost per active user during the pilot before deciding how to fu
 
 ## Limitations
 
-- Tested with a mock Telegram server and a scripted Claude client. **It has not yet been run against the real Telegram and Claude APIs**; the first pilot run is that test.
-- Goals are edited by the operator in each `goals.toml`, not from the chat.
+- The commands (`/semana`, `/comparar`, `/metas`, `/meta`, `/apagar`) have been run against the real Telegram API by the operator. **Free-form questions have only been tested with a scripted Claude client**, not yet against the real Claude API.
+- Goals from the chat cover the kinds listed in [ADR 0011](adr/0011-goals-from-chat.md). Goals with a target date ("10 km in March"), heart-rate and elevation goals are not supported.
 - One process serves all pilot users. This suits a small pilot, not a public launch.
