@@ -3,6 +3,7 @@
 `openclock-telegram` runs a Telegram bot for the messaging pilot. People get a weekly report and can ask questions about their training in the same chat.
 
 - **Commands** (`/semana`, `/comparar`, `/metas`, or `/week`, `/compare`, `/goals`) are answered straight from OpenClock's numbers. They **do not call an AI model** and cost nothing.
+- **Goals from the chat:** each participant sets their own goals with commands such as `/meta 15 km por semana`, `/meta 3 treinos por semana`, `/meta ritmo 7:30` or `/meta longão 10 km por mês`, and deletes them with `/apagar meta 1`. Goals are saved in `goals.toml` inside that person's data folder and need no AI. `/meta` alone lists examples.
 - **Free-form questions** ("quanto corri nesta semana?") go to the Claude API, with the same MCP tools that Mode A exposes. The operator pays for these. See [Costs](#costs).
 - **Only chats listed in the pilot config are served**, and each chat reads only its own data folder.
 
@@ -23,6 +24,8 @@ python -m pip install -e ".[bot]"
    semana - resumo da semana
    comparar - comparação com a semana anterior
    metas - progresso das metas
+   meta - criar uma meta (ex.: /meta 15 km por semana)
+   apagar - apagar uma meta (ex.: /apagar meta 1)
    novo - começar uma conversa nova
    privacidade - quais dados são usados
    ```

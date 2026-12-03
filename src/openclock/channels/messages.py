@@ -22,6 +22,28 @@ TEXT: dict[str, dict[str, str]] = {
         "slower": "{s} s/km mais lento",
         "same": "igual",
         "unavailable": "indisponível",
+        "goal_help": (
+            "Para criar uma meta, envie por exemplo:\n"
+            "{p}meta 15 km por semana\n"
+            "{p}meta 3 treinos por semana\n"
+            "{p}meta 3 horas por semana\n"
+            "{p}meta ritmo 7:30\n"
+            "{p}meta longão 10 km por mês\n"
+            "{p}meta 2 caminhadas por semana\n"
+            "Para apagar: {p}apagar meta 1 (o número aparece em {p}metas) ou {p}apagar metas todas."
+        ),
+        "goal_saved": "Meta salva: {goal}.",
+        "goal_replaced": "Meta atualizada: {goal}.",
+        "goal_deleted": "Meta apagada: {goal}.",
+        "goals_cleared": "Todas as suas metas foram apagadas.",
+        "goal_not_found": "Não encontrei a meta {n}. Envie {p}metas para ver os números.",
+        "goal_invalid": "Não consegui salvar a meta: {reason}. Envie {p}meta para ver exemplos.",
+        "too_many_goals": "Você já tem {n} metas, o máximo. Apague uma antes ({p}apagar meta 1).",
+        "your_goals": "Suas metas:",
+        "goal_progress_hint": "Envie {p}metas para ver o progresso.",
+        "goal_hint": (
+            "Para criar ou mudar uma meta: {p}meta 15 km por semana. Para apagar: {p}apagar meta 1."
+        ),
         "goals": "Metas",
         "no_goals": "Nenhuma meta definida.",
         "remaining": "faltam {remaining} em {days} dia(s)",
@@ -31,6 +53,8 @@ TEXT: dict[str, dict[str, str]] = {
             "{p}semana - resumo da semana\n"
             "{p}comparar - comparação com a semana anterior\n"
             "{p}metas - progresso das metas\n"
+            "{p}meta 15 km por semana - criar ou mudar uma meta\n"
+            "{p}apagar meta 1 - apagar uma meta\n"
             "{p}novo - começar uma conversa nova\n"
             "{p}privacidade - quais dados são usados\n"
             'Ou pergunte em texto livre, por exemplo: "quanto corri esta semana?"'
@@ -73,6 +97,30 @@ TEXT: dict[str, dict[str, str]] = {
         "slower": "{s} s/km slower",
         "same": "same",
         "unavailable": "unavailable",
+        "goal_help": (
+            "To set a goal, send for example:\n"
+            "{p}goal 15 km per week\n"
+            "{p}goal 3 runs per week\n"
+            "{p}goal 3 hours per week\n"
+            "{p}goal pace 7:30\n"
+            "{p}goal long run 10 km per month\n"
+            "{p}goal 2 walks per week\n"
+            "To delete: {p}delete goal 1 (numbers are shown in {p}goals) or {p}delete goals all."
+        ),
+        "goal_saved": "Goal saved: {goal}.",
+        "goal_replaced": "Goal updated: {goal}.",
+        "goal_deleted": "Goal deleted: {goal}.",
+        "goals_cleared": "All your goals were deleted.",
+        "goal_not_found": "I couldn't find goal {n}. Send {p}goals to see the numbers.",
+        "goal_invalid": "I couldn't save the goal: {reason}. Send {p}goal for examples.",
+        "too_many_goals": (
+            "You already have {n} goals, the maximum. Delete one first ({p}delete goal 1)."
+        ),
+        "your_goals": "Your goals:",
+        "goal_progress_hint": "Send {p}goals to see your progress.",
+        "goal_hint": (
+            "To set or change a goal: {p}goal 15 km per week. To delete: {p}delete goal 1."
+        ),
         "goals": "Goals",
         "no_goals": "No goals defined.",
         "remaining": "{remaining} to go in {days} day(s)",
@@ -82,6 +130,8 @@ TEXT: dict[str, dict[str, str]] = {
             "{p}week - this week's summary\n"
             "{p}compare - comparison with last week\n"
             "{p}goals - goal progress\n"
+            "{p}goal 15 km per week - set or change a goal\n"
+            "{p}delete goal 1 - delete a goal\n"
             "{p}new - start a new conversation\n"
             "{p}privacy - what data is used\n"
             'Or ask in plain text, for example: "how far did I run this week?"'
@@ -188,10 +238,10 @@ def week_report(
         lines += ["", t(lang, "goals") + ":"]
         if not goals["goals"]:
             lines.append(t(lang, "no_goals"))
-        for g in goals["goals"]:
+        for number, g in enumerate(goals["goals"], start=1):
             status = TEXT[lang]["status"][g["status"]]
             line = (
-                f"- {g['description'] or g['id']}: {status} "
+                f"{number}. {g['description'] or g['id']}: {status} "
                 f"({_display(lang, g['actual_display'])} / {_display(lang, g['target_display'])})"
             )
             if g["remaining"] and g["days_left"] and g["status"] in ("on_track", "behind"):

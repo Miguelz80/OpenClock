@@ -17,13 +17,20 @@ from pathlib import Path
 from typing import Any
 
 from openclock import service
+from openclock.channels.goal_commands import describe_goal, parse_goal_text
 from openclock.channels.messages import LANGUAGES, t, week_report
+from openclock.goals import Goal, load_goals_file, parse_goal, save_goals_file
 from openclock.library import Library
 from openclock.periods import resolve_timezone
 
 log = logging.getLogger("openclock.chat")
 
 MAX_TURNS = 20  # questions per conversation before it restarts (keeps history append-only)
+MAX_GOALS = 10  # goals per user, set from the chat
+
+GOAL_WORDS = {"meta", "goal", "objetivo"}
+DELETE_WORDS = {"apagar", "remover", "excluir", "delete", "remove"}
+ALL_WORDS = {"todas", "tudo", "all"}
 
 COMMANDS = {
     "start": "help",
@@ -44,6 +51,8 @@ COMMANDS = {
     "new": "new",
     "privacidade": "privacy",
     "privacy": "privacy",
+    "meta": "goal_help",
+    "goal": "goal_help",
 }
 
 
@@ -216,8 +225,37 @@ class ChatCore:
             return COMMANDS.get(words[0].lower().strip("!?.,"))
         return None
 
+    @staticmethod
+    def goal_command(text: str) -> tuple[str, str, bool] | None:
+        """``("add" | "delete", arguments, explicit)`` for "meta …" / "apagar meta 2".
+
+        ``explicit`` is true when the user typed a slash, so a sentence that merely starts
+        with "meta" can still go to the assistant when it isn't a goal.
+        """
+        explicit = text.startswith("/")
+        words = text.lstrip("/").split()
+        if not words:
+            return None
+        first = words[0].split("@")[0].lower()
+        if first in GOAL_WORDS and len(words) > 1:
+            return "add", " ".join(words[1:]), explicit
+        if first in DELETE_WORDS:
+            rest = [w for w in words[1:] if w.lower() not in GOAL_WORDS | {"metas", "goals"}]
+            return "delete", " ".join(rest), explicit
+        return None
+
     async def handle_text(self, user: PilotUser, text: str) -> None:
         lang = user.language
+        goal_command = self.goal_command(text)
+        if goal_command is not None:
+            action, arguments, explicit = goal_command
+            handled = await (
+                self._add_goal(user, arguments, explicit)
+                if action == "add"
+                else self._delete_goal(user, arguments, explicit)
+            )
+            if handled:
+                return
         command = self.command_for(text)
         if command is None:
             await self._answer(user, text)
@@ -226,15 +264,110 @@ class ChatCore:
         elif command == "new":
             self._conversations.pop(user.chat_id, None)
             await self.send(user.chat_id, t(lang, "new_conversation"))
+        elif command == "goal_help":
+            await self.send(user.chat_id, t(lang, "goal_help", p=self.command_prefix))
         elif command in ("week", "compare", "goals"):
             try:
                 reply = self.report(user, command)
+                if command == "goals":
+                    reply += "\n\n" + t(lang, "goal_hint", p=self.command_prefix)
             except (ValueError, FileNotFoundError) as exc:
                 log.error("report for %s failed: %s", chat_label(user.chat_id), exc)
                 reply = t(lang, "error")
             await self.send(user.chat_id, reply)
         else:  # help, or an unknown /command
             await self.send(user.chat_id, t(lang, "help", p=self.command_prefix))
+
+    # goals set from the chat ------------------------------------------------------------------
+
+    def goals_path(self, user: PilotUser) -> Path:
+        return service.goals_path(self._library(user))
+
+    def user_goals(self, user: PilotUser) -> list[Goal]:
+        path = self.goals_path(user)
+        return load_goals_file(path) if path.is_file() else []
+
+    def _goal_list(self, user: PilotUser, goals: list[Goal]) -> str:
+        if not goals:
+            return t(user.language, "no_goals")
+        return "\n".join(
+            f"{i}. {g.description or describe_goal(g, user.language)}"
+            for i, g in enumerate(goals, start=1)
+        )
+
+    async def _add_goal(self, user: PilotUser, text: str, explicit: bool) -> bool:
+        lang, p = user.language, self.command_prefix
+        data = parse_goal_text(text)
+        if data is None:
+            if explicit:
+                await self.send(user.chat_id, t(lang, "goal_help", p=p))
+            return explicit
+        try:
+            goal = parse_goal(data)
+            goals = self.user_goals(user)
+        except ValueError as exc:
+            await self.send(user.chat_id, t(lang, "goal_invalid", reason=str(exc), p=p))
+            return True
+        goal = Goal(
+            goal.id,
+            goal.metric,
+            goal.target,
+            goal.per,
+            goal.sport,
+            goal.source,
+            describe_goal(goal, lang),
+        )
+        replaced = any(g.id == goal.id for g in goals)
+        if not replaced and len(goals) >= MAX_GOALS:
+            await self.send(user.chat_id, t(lang, "too_many_goals", n=MAX_GOALS, p=p))
+            return True
+        goals = [goal if g.id == goal.id else g for g in goals] if replaced else goals + [goal]
+        save_goals_file(self.goals_path(user), goals)
+        key = "goal_replaced" if replaced else "goal_saved"
+        await self.send(
+            user.chat_id,
+            t(lang, key, goal=goal.description)
+            + "\n\n"
+            + t(lang, "your_goals")
+            + "\n"
+            + self._goal_list(user, goals)
+            + "\n\n"
+            + t(lang, "goal_progress_hint", p=p),
+        )
+        return True
+
+    async def _delete_goal(self, user: PilotUser, arguments: str, explicit: bool) -> bool:
+        lang, p = user.language, self.command_prefix
+        argument = arguments.strip().lower()
+        if not argument.isdigit() and argument not in ALL_WORDS:
+            if explicit or not argument:
+                await self.send(user.chat_id, t(lang, "goal_help", p=p))
+                return True
+            return False
+        try:
+            goals = self.user_goals(user)
+        except ValueError as exc:
+            await self.send(user.chat_id, t(lang, "goal_invalid", reason=str(exc), p=p))
+            return True
+        if argument in ALL_WORDS:
+            save_goals_file(self.goals_path(user), [])
+            await self.send(user.chat_id, t(lang, "goals_cleared"))
+            return True
+        index = int(argument)
+        if not 1 <= index <= len(goals):
+            await self.send(user.chat_id, t(lang, "goal_not_found", n=index, p=p))
+            return True
+        removed = goals.pop(index - 1)
+        save_goals_file(self.goals_path(user), goals)
+        await self.send(
+            user.chat_id,
+            t(lang, "goal_deleted", goal=removed.description or describe_goal(removed, lang))
+            + "\n\n"
+            + t(lang, "your_goals")
+            + "\n"
+            + self._goal_list(user, goals),
+        )
+        return True
 
     async def _answer(self, user: PilotUser, text: str) -> None:
         conversation = self._conversations.setdefault(user.chat_id, Conversation())

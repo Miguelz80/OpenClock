@@ -22,7 +22,7 @@ On the iPhone: **Health** → your profile picture → **Export All Health Data*
 
 ## Goals (optional)
 
-Copy [`samples/goals.toml`](../samples/goals.toml) into the folder and edit the targets. See [docs/mcp.md](mcp.md#goal_progress) for the fields.
+In the Telegram or WhatsApp bot, each person sets goals from the chat (`meta 15 km por semana`), and they are saved to `goals.toml` in their data folder. You can also copy [`samples/goals.toml`](../samples/goals.toml) into the folder and edit it by hand. See [docs/mcp.md](mcp.md#goal_progress) for the fields. Saving from the chat rewrites the file and drops any comments in it.
 
 ## Check the folder
 

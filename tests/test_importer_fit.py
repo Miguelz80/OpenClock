@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from garmin_fit_sdk import Encoder, Profile
+from garmin_fit_sdk import Decoder, Encoder, Profile, Stream
 
 from openclock.importers import FileImportError
 from openclock.importers.fit import import_fit, parse_fit_bytes
@@ -15,11 +15,19 @@ SAMPLES = Path(__file__).parent.parent / "samples"
 START = datetime(2026, 11, 17, 9, 30, tzinfo=UTC)
 
 
+def _fit_messages(path):
+    """Decoded FIT messages. Compared instead of raw bytes because the file header records
+    the FIT SDK's profile version, which changes with every SDK release."""
+    messages, errors = Decoder(Stream.from_file(str(path))).read()
+    assert errors == []
+    return messages
+
+
 def test_demo_samples_are_reproducible_from_generator(tmp_path):
     generated = [p for p in write_samples(tmp_path) if p.suffix == ".fit"]
     assert len(generated) == 2
     for path in generated:
-        assert path.read_bytes() == (SAMPLES / path.name).read_bytes(), path.name
+        assert _fit_messages(path) == _fit_messages(SAMPLES / path.name), path.name
 
 
 def test_demo_sample_values():
