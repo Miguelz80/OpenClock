@@ -7,6 +7,7 @@ conversation history, and the token-usage log.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import logging
@@ -413,11 +414,44 @@ class ChatCore:
             fh.write(json.dumps(entry) + "\n")
 
 
+def add_usage_arguments(parser: argparse.ArgumentParser) -> None:
+    """The `usage` subcommand's options, shared by the Telegram and WhatsApp CLIs."""
+    parser.add_argument("--usage-log", default="openclock-usage.jsonl")
+    parser.add_argument("--price-input", type=float, help="USD per million input tokens")
+    parser.add_argument("--price-output", type=float, help="USD per million output tokens")
+    parser.add_argument(
+        "--price-cache-read",
+        type=float,
+        help="USD per million cache-read tokens (default: 0.1x the input price)",
+    )
+    parser.add_argument(
+        "--price-cache-write",
+        type=float,
+        help="USD per million cache-write tokens (default: 1.25x the input price)",
+    )
+
+
+def summarize_usage_from_args(args: argparse.Namespace) -> dict[str, Any]:
+    return summarize_usage(
+        args.usage_log,
+        args.price_input,
+        args.price_output,
+        price_cache_read=args.price_cache_read,
+        price_cache_write=args.price_cache_write,
+    )
+
+
 def summarize_usage(
-    path: str | Path, price_input: float | None = None, price_output: float | None = None
+    path: str | Path,
+    price_input: float | None = None,
+    price_output: float | None = None,
+    *,
+    price_cache_read: float | None = None,
+    price_cache_write: float | None = None,
 ) -> dict[str, Any]:
     """Totals from a usage log. Prices are USD per million tokens, given by the operator
-    (check the current price list); cache reads and writes are priced at 0.1x / 1.25x input."""
+    (check the current price list). Cache reads and writes default to 0.1x / 1.25x the
+    input price; pass their own prices when the model's price list differs."""
     totals = {
         "replies": 0,
         "model_calls": 0,
@@ -438,12 +472,19 @@ def summarize_usage(
                 totals[key] += entry.get(key, 0)
     result: dict[str, Any] = {**totals, "chats": len(chats)}
     if price_input is not None and price_output is not None:
+        prices = {
+            "input": price_input,
+            "output": price_output,
+            "cache_read": price_input * 0.1 if price_cache_read is None else price_cache_read,
+            "cache_write": price_input * 1.25 if price_cache_write is None else price_cache_write,
+        }
         cost = (
-            totals["input_tokens"] * price_input
-            + totals["cache_read_input_tokens"] * price_input * 0.1
-            + totals["cache_creation_input_tokens"] * price_input * 1.25
-            + totals["output_tokens"] * price_output
+            totals["input_tokens"] * prices["input"]
+            + totals["cache_read_input_tokens"] * prices["cache_read"]
+            + totals["cache_creation_input_tokens"] * prices["cache_write"]
+            + totals["output_tokens"] * prices["output"]
         ) / 1_000_000
+        result["prices_usd_per_million_tokens"] = {k: round(v, 6) for k, v in prices.items()}
         result["estimated_cost_usd"] = round(cost, 4)
         result["estimated_cost_per_reply_usd"] = (
             round(cost / totals["replies"], 5) if totals["replies"] else None
