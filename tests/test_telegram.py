@@ -287,6 +287,47 @@ def test_usage_summary_and_cost(tmp_path):
     # per entry: 1M x $4 + 1M cache reads x $0.40 + 0.1M x $20 = $6.40
     assert summary["estimated_cost_usd"] == 12.8
     assert summary["estimated_cost_per_reply_usd"] == 6.4
+    assert summary["prices_usd_per_million_tokens"]["cache_read"] == 0.4
+
+
+def test_usage_cost_with_model_cache_prices(tmp_path):
+    log = tmp_path / "usage.jsonl"
+    entry = {
+        "chat": "abc",
+        "input_tokens": 1_000_000,
+        "output_tokens": 100_000,
+        "cache_read_input_tokens": 1_000_000,
+        "cache_creation_input_tokens": 1_000_000,
+        "model_calls": 2,
+    }
+    log.write_text(json.dumps(entry) + "\n")
+    summary = summarize_usage(
+        log, price_input=4, price_output=20, price_cache_read=0.2, price_cache_write=5
+    )
+    # 1M x $4 + 1M cache reads x $0.20 + 1M cache writes x $5 + 0.1M x $20 = $11.20
+    assert summary["estimated_cost_usd"] == 11.2
+    assert summary["prices_usd_per_million_tokens"] == {
+        "input": 4,
+        "output": 20,
+        "cache_read": 0.2,
+        "cache_write": 5,
+    }
+
+
+def test_usage_command_accepts_cache_prices(tmp_path, capsys):
+    log = tmp_path / "usage.jsonl"
+    log.write_text(json.dumps({"chat": "abc", "cache_read_input_tokens": 1_000_000}) + "\n")
+    argv = ["usage", "--usage-log", str(log), "--price-input", "4", "--price-output", "20"]
+    assert main([*argv, "--price-cache-read", "0.2"]) == 0
+    assert json.loads(capsys.readouterr().out)["estimated_cost_usd"] == 0.2
+
+
+def test_usage_without_prices_has_no_cost(tmp_path):
+    log = tmp_path / "usage.jsonl"
+    log.write_text(json.dumps({"chat": "abc", "input_tokens": 10}) + "\n")
+    summary = summarize_usage(log, price_cache_read=0.2)
+    assert "estimated_cost_usd" not in summary
+    assert "prices_usd_per_million_tokens" not in summary
 
 
 def test_preview_command(capsys):

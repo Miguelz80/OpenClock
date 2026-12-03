@@ -51,10 +51,11 @@ from openclock.channels.core import (
     AssistantFactory,
     ChatCore,
     PilotUser,
+    add_usage_arguments,
     chat_label,
     default_assistant,
     parse_users,
-    summarize_usage,
+    summarize_usage_from_args,
 )
 from openclock.channels.messages import TEXT, t
 
@@ -404,16 +405,14 @@ def main(argv: list[str] | None = None) -> int:
     template.add_argument("--chat-id", help="Show example parameters for this wa_id")
     template.add_argument("--as-of", help="Pretend it is this ISO date-time (for demos)")
     usage = sub.add_parser("usage", help="Summarize token usage (and cost, given prices)")
-    usage.add_argument("--usage-log", default="openclock-usage.jsonl")
-    usage.add_argument("--price-input", type=float)
-    usage.add_argument("--price-output", type=float)
+    add_usage_arguments(usage)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx2").setLevel(logging.WARNING)
 
     try:
         if args.command == "usage":
-            summary = summarize_usage(args.usage_log, args.price_input, args.price_output)
+            summary = summarize_usage_from_args(args)
             print(json.dumps(summary, indent=2))
             return 0
         settings, users = load_config(args.config)

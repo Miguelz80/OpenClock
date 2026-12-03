@@ -101,11 +101,20 @@ Telegram has no message templates or 24-hour window, so a scheduled report costs
 
 ## Costs
 
-Only free-form questions call the Claude API. Each answer is usually 2 or more model calls: one that asks for a tool, then one that writes the reply. The bot appends **token counts only** (no message text, and a pseudonymous chat label) to `openclock-usage.jsonl`. Summarize them with the current prices from Anthropic's pricing page, in USD per million tokens:
+Only free-form questions call the Claude API. Each answer is usually 2 or more model calls: one that asks for a tool, then one that writes the reply. The bot appends **token counts only** (no message text, and a pseudonymous chat label) to `openclock-usage.jsonl`. Summarize them with the current prices from Anthropic's pricing page, in USD per million tokens. For example, for `claude-opus-5-5` (check the page, prices change):
 
 ```bash
-openclock-telegram usage --usage-log openclock-usage.jsonl --price-input 4 --price-output 20
+openclock-telegram usage --usage-log openclock-usage.jsonl --price-input 4 --price-output 20 --price-cache-read 0.2
 ```
+
+| Option | Meaning | If omitted |
+|---|---|---|
+| `--price-input` | Input tokens | No cost is computed |
+| `--price-output` | Output tokens | No cost is computed |
+| `--price-cache-read` | Tokens read from the prompt cache | 0.1 × the input price |
+| `--price-cache-write` | Tokens written to the prompt cache | 1.25 × the input price |
+
+Pass the cache prices when the model's price list differs from those defaults; for example, cache reads on `claude-opus-5-5` cost 0.05 × input, so the default would overstate them. The output includes `prices_usd_per_million_tokens`, the prices actually used.
 
 The bot keeps costs down in these ways:
 

@@ -309,3 +309,11 @@ def test_template_command(capsys):
     out = capsys.readouterr().out
     assert "Seu resumo semanal do OpenClock ({{1}})" in out
     assert '"13,44 km"' in out
+
+
+def test_usage_command_accepts_cache_prices(tmp_path, capsys):
+    log = tmp_path / "usage.jsonl"
+    log.write_text(json.dumps({"chat": "abc", "cache_creation_input_tokens": 1_000_000}) + "\n")
+    argv = ["usage", "--usage-log", str(log), "--price-input", "4", "--price-output", "20"]
+    assert main([*argv, "--price-cache-write", "5"]) == 0
+    assert json.loads(capsys.readouterr().out)["estimated_cost_usd"] == 5.0

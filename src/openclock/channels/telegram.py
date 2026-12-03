@@ -37,10 +37,12 @@ from openclock.channels.core import (
     AssistantFactory,
     ChatCore,
     PilotUser,
+    add_usage_arguments,
     chat_label,
     default_assistant,
     parse_users,
     summarize_usage,
+    summarize_usage_from_args,
 )
 from openclock.channels.messages import t
 
@@ -235,9 +237,7 @@ def main(argv: list[str] | None = None) -> int:
     preview.add_argument("--kind", choices=["week", "compare", "goals"], default="week")
     preview.add_argument("--as-of", help="Pretend it is this ISO date-time (for demos)")
     usage = sub.add_parser("usage", help="Summarize token usage (and cost, given prices)")
-    usage.add_argument("--usage-log", default="openclock-usage.jsonl")
-    usage.add_argument("--price-input", type=float, help="USD per million input tokens")
-    usage.add_argument("--price-output", type=float, help="USD per million output tokens")
+    add_usage_arguments(usage)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # httpx2 logs request URLs at INFO level, and Telegram URLs contain the bot token.
@@ -245,11 +245,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "usage":
-            print(
-                json.dumps(
-                    summarize_usage(args.usage_log, args.price_input, args.price_output), indent=2
-                )
-            )
+            print(json.dumps(summarize_usage_from_args(args), indent=2))
             return 0
         users = load_config(args.config)
         if args.command == "preview":

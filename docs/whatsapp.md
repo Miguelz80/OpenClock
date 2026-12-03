@@ -97,7 +97,7 @@ Confirm each item against Meta's current pages before inviting people. These are
 ## Costs
 
 - **Meta:** one Utility template per user per week, plus any rate Meta applies to service replies.
-- **Claude:** per free-form question, as on Telegram. Track it with `openclock-whatsapp usage --price-input … --price-output …`. Commands and the weekly template use no AI.
+- **Claude:** per free-form question, as on Telegram. Track it with `openclock-whatsapp usage --price-input … --price-output … --price-cache-read …` (options as in [docs/telegram.md](telegram.md#costs)). Commands and the weekly template use no AI.
 
 ## Privacy
 
