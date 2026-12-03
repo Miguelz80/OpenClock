@@ -4,7 +4,7 @@
 
 OpenClock brings workout data from Garmin Connect and Apple Watch (Apple Health) into AI assistants through the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/). An assistant such as Claude or ChatGPT can query your workouts, produce reports and explain your progress in plain language, using numbers calculated by OpenClock rather than guessed by the model.
 
-> **Status:** early prototype. Milestones 1 and 2 work locally on synthetic sample files, and the milestone 3 Telegram bot is implemented but not yet piloted. Milestone 1: import a Garmin `.fit` and an Apple Health `export.xml`, and get weekly totals per source through the MCP server or the CLI (tested over stdio with the official MCP SDK client; not yet tried in a desktop AI app). Automatic sync with Garmin or Apple and a messaging channel (Telegram or WhatsApp) are still being evaluated.
+> **Status:** early prototype. Milestones 1 and 2 work locally on synthetic sample files, and the Garmin importer has been checked against a real activity (distance and time match Garmin Connect). Milestone 1: import a Garmin `.fit` and an Apple Health `export.xml`, and get weekly totals per source through the MCP server or the CLI (tested over stdio with the official MCP SDK client; not yet tried in a desktop AI app). The milestone 3 Telegram bot answers its commands on the real Telegram API; free-form questions with the real Claude API and the pilot with other people are next. The WhatsApp adapter is implemented but not yet tested against Meta's API, and automatic sync with Garmin or Apple is still being evaluated.
 
 ## Quickstart
 
@@ -102,7 +102,7 @@ See [docs/architecture.md](docs/architecture.md) for the full system design and 
 |---|---|---|
 | 1. Local MCP demo | Synthetic FIT and Apple Health samples, normalization, weekly totals per source, duplicate flagging, tests | Done (local, synthetic data) |
 | 2. Comparisons and goals | Average pace, week/month comparison with the previous equivalent period, progress towards user goals | Done (local, synthetic data) |
-| 3. Messaging pilot | Telegram bot with weekly report, commands and free-form questions; cost logging | Bot implemented and tested with mocks; pilot with real users next |
+| 3. Messaging pilot | Telegram bot with weekly report, commands and free-form questions; cost logging | Commands and goals from the chat work on the real Telegram API; free-form questions with the real Claude API and pilot users next |
 | 4. Automatic sync and WhatsApp | Official WhatsApp Cloud API adapter; Garmin API (if access is granted); iOS app or Shortcut for Apple Health | WhatsApp adapter implemented and tested with mocks (launch checklist pending); sync under evaluation |
 
 ## Data sources at a glance
